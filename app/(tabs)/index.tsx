@@ -61,11 +61,11 @@ export default function HomeScreen() {
     }
   };
 
-  // 🔥 Busca vídeos da API Flask local
+  // Busca vídeos da API Flask local
   const fetchVideos = async () => {
     setLoading(true);
     try {
-      // ⚠️ Troque este IP pelo IP da sua máquina
+      // IP da sua máquina
       const response = await fetch("http://192.168.0.105:8080/media/video");
       const data = await response.json();
       setVideos(data.videos || []);
@@ -81,7 +81,7 @@ export default function HomeScreen() {
     setShowServerVideos(!showServerVideos);
   };
 
-  // 🔄 Tela com vídeos do servidor Flask
+  //ela com vídeos do servidor Flask
   if (showServerVideos) {
     return (
       <SafeAreaView style={styles.serverVideosContainer}>

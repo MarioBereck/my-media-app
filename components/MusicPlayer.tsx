@@ -14,19 +14,13 @@ export default function MusicPlayer({ audioUri, audioName }: MusicPlayerProps) {
   const [duration, setDuration] = useState(0);
   const [position, setPosition] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const [isRepeat, setIsRepeat] = useState(false);
+  const [isShuffle, setIsShuffle] = useState(false);
+
+  
 
   useEffect(() => {
-    return sound
-      ? () => {
-          sound.unloadAsync();
-        }
-      : undefined;
-  }, [sound]);
-
-  useEffect(() => {
-    if (audioUri) {
-      loadAudio();
-    }
+    if (audioUri) loadAudio();
   }, [audioUri]);
 
   const loadAudio = async () => {
@@ -36,18 +30,14 @@ export default function MusicPlayer({ audioUri, audioName }: MusicPlayerProps) {
         { uri: audioUri! },
         { shouldPlay: false }
       );
-
       setSound(newSound);
-
       const status = await newSound.getStatusAsync();
-      if (status.isLoaded) {
-        setDuration(status.durationMillis || 0);
-      }
-
+      if (status.isLoaded) setDuration(status.durationMillis || 0);
       newSound.setOnPlaybackStatusUpdate((status: any) => {
         if (status.isLoaded) {
           setPosition(status.positionMillis || 0);
           setIsPlaying(status.isPlaying || false);
+          if (status.didJustFinish && isRepeat) newSound.replayAsync();
         }
       });
     } catch (error) {
@@ -60,11 +50,8 @@ export default function MusicPlayer({ audioUri, audioName }: MusicPlayerProps) {
   const playPause = async () => {
     if (!sound) return;
     try {
-      if (isPlaying) {
-        await sound.pauseAsync();
-      } else {
-        await sound.playAsync();
-      }
+      if (isPlaying) await sound.pauseAsync();
+      else await sound.playAsync();
     } catch (error) {
       console.error('Erro ao reproduzir/pausar:', error);
     }
@@ -80,6 +67,18 @@ export default function MusicPlayer({ audioUri, audioName }: MusicPlayerProps) {
     }
   };
 
+  const skipForward = async (ms: number = 10000) => {
+    if (!sound) return;
+    const newPos = Math.min(position + ms, duration);
+    await sound.setPositionAsync(newPos);
+  };
+
+  const skipBackward = async (ms: number = 10000) => {
+    if (!sound) return;
+    const newPos = Math.max(position - ms, 0);
+    await sound.setPositionAsync(newPos);
+  };
+
   const formatTime = (millis: number) => {
     const minutes = Math.floor(millis / 60000);
     const seconds = Math.floor((millis % 60000) / 1000);
@@ -90,59 +89,65 @@ export default function MusicPlayer({ audioUri, audioName }: MusicPlayerProps) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>🎧 My Audio Player</Text>
-      </View>
+      <Text style={styles.title}>🎵 Music Player</Text>
 
       {audioUri ? (
         <View style={styles.playerContainer}>
-          <View style={styles.trackInfo}>
-            <Text style={styles.trackName} numberOfLines={1}>
-              {isLoading
-                ? 'Carregando...'
-                : audioName?.replace(/\.[^/.]+$/, '') ||
-                  audioUri?.split('/').pop()?.replace(/\.[^/.]+$/, '') ||
-                  'Arquivo de áudio'}
-            </Text>
-            <Text style={styles.timeText}>
-              {formatTime(position)} / {formatTime(duration)}
-            </Text>
-          </View>
+          <Text style={styles.trackName} numberOfLines={1}>
+            {audioName?.replace(/\.[^/.]+$/, '') ||
+              audioUri?.split('/').pop()?.replace(/\.[^/.]+$/, '')}
+          </Text>
 
-          <View style={styles.progressContainer}>
-            <View style={styles.progressBar}>
-              <View style={[styles.progress, { width: `${progress * 100}%` }]} />
-            </View>
+          <Text style={styles.timeText}>
+            {formatTime(position)} / {formatTime(duration)}
+          </Text>
+
+          <View style={styles.progressBar}>
+            <View style={[styles.progress, { width: `${progress * 100}%` }]} />
           </View>
 
           <View style={styles.controls}>
-            <TouchableOpacity
-              style={[styles.controlButton, isLoading && styles.disabledButton]}
-              onPress={stop}
-              disabled={isLoading}
-            >
-              <Ionicons name="stop" size={22} color={isLoading ? "#555" : "#ff4b5c"} />
+            <TouchableOpacity onPress={() => setIsShuffle(!isShuffle)}>
+              <Ionicons
+                name="shuffle"
+                size={26}
+                color={isShuffle ? '#24e5a3' : '#aaa'}
+              />
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={() => skipBackward()}>
+              <Ionicons name="play-back" size={34} color="#fff" />
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.playButton, isLoading && styles.disabledPlayButton]}
+              style={styles.playButton}
               onPress={playPause}
               disabled={isLoading}
             >
               <Ionicons
-                name={isLoading ? 'hourglass' : (isPlaying ? 'pause' : 'play')}
-                size={36}
+                name={isPlaying ? 'pause' : 'play'}
+                size={38}
                 color="#fff"
               />
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.controlButton, isLoading && styles.disabledButton]}
-              disabled={isLoading}
-            >
-              <Ionicons name="repeat" size={22} color={isLoading ? "#555" : "#24e5a3"} />
+            <TouchableOpacity onPress={() => skipForward()}>
+              <Ionicons name="play-forward" size={34} color="#fff" />
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={() => setIsRepeat(!isRepeat)}>
+              <Ionicons
+                name="repeat"
+                size={26}
+                color={isRepeat ? '#24e5a3' : '#aaa'}
+              />
             </TouchableOpacity>
           </View>
+
+          <TouchableOpacity onPress={stop} style={styles.stopButton}>
+            <Ionicons name="stop" size={24} color="#ff4b5c" />
+            <Text style={styles.stopText}>Parar</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <View style={styles.emptyState}>
@@ -159,46 +164,38 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#0f0f0f',
     padding: 20,
-  },
-  header: {
-    marginBottom: 20,
+    alignItems: 'center',
   },
   title: {
     fontSize: 24,
     fontWeight: '700',
     color: '#fff',
+    marginBottom: 20,
   },
   playerContainer: {
+    width: '100%',
     backgroundColor: '#1a1a1a',
     borderRadius: 20,
     padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  trackInfo: {
     alignItems: 'center',
-    marginBottom: 24,
   },
   trackName: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '600',
     color: '#fff',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   timeText: {
     fontSize: 14,
     color: '#aaa',
-  },
-  progressContainer: {
-    marginBottom: 32,
+    marginBottom: 10,
   },
   progressBar: {
+    width: '100%',
     height: 6,
     backgroundColor: '#2b2b2b',
     borderRadius: 3,
+    marginBottom: 24,
   },
   progress: {
     height: '100%',
@@ -207,20 +204,10 @@ const styles = StyleSheet.create({
   },
   controls: {
     flexDirection: 'row',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 40,
-  },
-  controlButton: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: '#1f1f1f',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.4,
-    shadowRadius: 6,
+    width: '80%',
+    marginBottom: 20,
   },
   playButton: {
     width: 80,
@@ -229,28 +216,24 @@ const styles = StyleSheet.create({
     backgroundColor: '#24e5a3',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#24e5a3',
-    shadowOpacity: 0.6,
-    shadowRadius: 12,
+  },
+  stopButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  stopText: {
+    color: '#ff4b5c',
+    fontSize: 14,
   },
   emptyState: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#1a1a1a',
-    borderRadius: 20,
-    marginTop: 20,
   },
   emptyText: {
-    fontSize: 16,
     color: '#777',
-    marginTop: 16,
-    textAlign: 'center',
-  },
-  disabledButton: {
-    opacity: 0.5,
-  },
-  disabledPlayButton: {
-    opacity: 0.5,
+    fontSize: 16,
+    marginTop: 10,
   },
 });

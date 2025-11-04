@@ -160,4 +160,4 @@ Para suporte ou dúvidas, entre em contato através dos issues do GitHub.
 
 ---
 
-Desenvolvido com ❤️ usando React Native e Expo
+Desenvolvido com ❤️ usando React Native e Expo"# my-media-app" 
